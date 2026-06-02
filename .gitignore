@@ -1,0 +1,17 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# Generated reports and large data files
+report.html
+report.txt
+drive_inventory.txt
+DBFiles/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log

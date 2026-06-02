@@ -1,0 +1,22 @@
+<!-- Key customised Kodi settings (subset of guisettings.xml)
+     On restore: apply these via Kodi Settings UI, or copy the full guisettings.xml
+     to /storage/.kodi/userdata/guisettings.xml while Kodi is stopped. -->
+
+<!-- Skin -->
+<setting id="lookandfeel.skin">skin.arctic.zephyr.mod</setting>
+
+<!-- Locale -->
+<setting id="locale.country">UK (24h)</setting>
+<setting id="locale.timezonecountry">Sweden</setting>
+<setting id="locale.timezone">Europe/Stockholm</setting>
+
+<!-- CRITICAL: Prevent Kodi auto-cleaning library when paths are unavailable -->
+<setting id="videolibrary.cleanonupdate">false</setting>
+
+<!-- Scrapers (set via GUI — do NOT set via SQL, strSettings must be GUI-written) -->
+<!-- TV Shows scraper: TheTVDB -->
+<!-- Movies scraper: The Movie Database (TMDB) -->
+
+<!-- Web interface (for remote control) -->
+<!-- Enabled via: Settings > Services > Control > Allow remote control via HTTP -->
+<!-- Port: 8080, Username: kodi, Password: <your-kodi-web-password> -->
