@@ -38,6 +38,7 @@ echo ""
 echo "=== Step 3: Install udevil.conf override ==="
 # The udevil.conf override removes fmask=0133 from NTFS mounts so files are writable.
 cp config/udevil.conf /storage/.config/udevil.conf
+cp config/journald.conf /storage/.config/journald.conf
 echo "udevil.conf installed."
 
 echo ""

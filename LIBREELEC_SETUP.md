@@ -31,14 +31,16 @@
 | SSH | root / `<your-ssh-password>` |
 | SMB | Guest access (no password) |
 
-## USB Drive — `/media/Media`
+## USB Drive — `/var/media/Elements`
 
-The Samsung 2 TB drive is formatted as **NTFS** and mounted at `/media/Media`.
+The WD Elements 1 TB drive is formatted as **NTFS** with volume label `Elements`.
+LibreELEC's automounter mounts it (`ntfs3`, read-write) at `/var/media/Elements`
+(`/media` is a symlink to `/var/media`).
 
 ### Directory Structure
 
 ```
-/media/Media/
+/var/media/Elements/
 ├── Media/
 │   ├── TV shows/      # Video library — TV shows
 │   └── Movies/        # Video library — Movies
@@ -48,52 +50,27 @@ The Samsung 2 TB drive is formatted as **NTFS** and mounted at `/media/Media`.
     └── watch/
 ```
 
-### Auto-mount on Boot
+### `/storage/.config/autostart.sh`
 
-The drive is mounted via `/storage/.config/autostart.sh`:
+Repo copy: `config/autostart.sh`. It does **not** mount the drive (the automounter
+does). It:
 
-```sh
-#!/bin/sh
+- bind-mounts `config/udevil.conf` (removes `fmask=0133` so NTFS files are writable)
+- enables a **persistent journal** (`/storage/.journal` bind-mounted over
+  `/var/log/journal`, config in `config/journald.conf`, capped at 50 MB) so logs
+  survive reboots — read them with `journalctl -k -b -1` after a failure
+- turns **WiFi power-save off** (`iw dev wlan0 set power_save off`)
 
-# Override udevil config to fix NTFS mount permissions
-mount --bind /storage/.config/udevil.conf /etc/udevil/udevil.conf
-
-# Wait for USB drive to be detected
-sleep 5
-
-# Find the Media drive by label, remount writable
-DEV=$(readlink -f /dev/disk/by-label/Media 2>/dev/null)
-if [ -n "$DEV" ]; then
-    # Unmount the automounted (read-only) version
-    umount /media/Media 2>/dev/null
-    umount $DEV 2>/dev/null
-    mkdir -p /media/Media
-    mount -t ntfs3 -o rw,noatime $DEV /media/Media
-
-    # Regenerate Samba config so Media share appears
-    /usr/lib/samba/samba-config
-    systemctl restart smbd nmbd
-fi
-```
-
-> **Note:** The drive is found by its NTFS volume label "Media" rather than a
-> device path like `/dev/sda1`, so it works regardless of which USB port is used.
-> The label was set when the drive was formatted/fixed on Windows.
->
-> The udevil config override removes `fmask=0133` from NTFS mounts so files are
-> writable. The Samba restart ensures the Media share appears after mounting.
+> Keep at least 10-15% of the drive free; NTFS at 99% full is slow, fragments
+> heavily and is more likely to be left dirty after an unclean disconnect.
 
 ### Samba Network Share
 
-The drive is automatically shared on the network by LibreELEC's auto-share feature.
-Any directory under `/media/` gets a Samba share named after the folder.
+LibreELEC auto-shares every directory under `/media/`.
 
-- **Share name:** `Media`
-- **Network path:** `\\Kodi\Media\` or `smb://192.168.1.129/Media/`
-- **Access:** Public (no password required)
-- **Read/Write:** Yes
-
-To browse from Android (Total Commander): `smb://192.168.1.129/Media/`
+- **Share name:** `Elements`
+- **Network path:** `\\Kodi\Elements\` or `smb://192.168.1.129/Elements/`
+- **Access:** Public (no password required), read/write
 
 ## Kodi Video Sources
 
@@ -101,8 +78,8 @@ Configured in `/storage/.kodi/userdata/sources.xml`:
 
 | Source name | Path | Content type |
 |-------------|------|--------------|
-| TV Shows | `/media/Media/Media/TV shows/` | TV Shows |
-| Movies | `/media/Media/Media/Movies/` | Movies |
+| TV Shows | `/var/media/Elements/Media/TV shows/` | TV Shows |
+| Movies | `/var/media/Elements/Media/Movies/` | Movies |
 
 After adding media files, go to Kodi Settings > Media > Library and run
 "Update Library" to scan the new content.
@@ -128,15 +105,15 @@ docker run -d \
   -p 9091:9091 \
   -p 51413:51413 \
   -p 51413:51413/udp \
-  --mount type=bind,source=/var/media/Media/torrents/downloads,target=/downloads,bind-propagation=rslave \
-  --mount type=bind,source=/var/media/Media/torrents/watch,target=/watch,bind-propagation=rslave \
-  --mount type=bind,source=/var/media/Media/torrents/config,target=/config,bind-propagation=rslave \
-  --mount type=bind,source=/var/media/Media/Media,target=/media,bind-propagation=rslave \
+  --mount type=bind,source=/var/var/media/Elements/torrents/downloads,target=/downloads,bind-propagation=rslave \
+  --mount type=bind,source=/var/var/media/Elements/torrents/watch,target=/watch,bind-propagation=rslave \
+  --mount type=bind,source=/var/var/media/Elements/torrents/config,target=/config,bind-propagation=rslave \
+  --mount type=bind,source=/var/media/Elements/Media,target=/media,bind-propagation=rslave \
   --restart unless-stopped \
   lscr.io/linuxserver/transmission
 ```
 
-> **Important:** Use `/var/media/Media/...` (not `/media/Media/...`) in Docker
+> **Important:** Use `/var/media/Elements/...` (not `/media/Media/...`) in Docker
 > bind mounts. On LibreELEC, `/media/` is a symlink to `/var/media/`, and Docker
 > resolves the real path at container creation time.
 >
@@ -164,10 +141,10 @@ which map to the drive as follows:
 
 | Container path | Host path |
 |----------------|-----------|
-| `/downloads/complete/` | `/media/Media/torrents/downloads/complete/` |
-| `/downloads/incomplete/` | `/media/Media/torrents/downloads/incomplete/` |
-| `/watch/` | `/media/Media/torrents/watch/` (drop .torrent files here) |
-| `/config/` | `/media/Media/torrents/config/` |
+| `/downloads/complete/` | `/var/media/Elements/torrents/downloads/complete/` |
+| `/downloads/incomplete/` | `/var/media/Elements/torrents/downloads/incomplete/` |
+| `/watch/` | `/var/media/Elements/torrents/watch/` (drop .torrent files here) |
+| `/config/` | `/var/media/Elements/torrents/config/` |
 
 ### Transmission Web UI
 
@@ -228,10 +205,10 @@ library folder using `/config/torrent-sort.sh`.
 
 ### If the drive doesn't appear after reboot
 
-The NTFS dirty bit or USB detection timing can prevent auto-mount. SSH in and run:
+The NTFS dirty bit or USB detection timing can prevent auto-mount. Check `journalctl -k -b -1` (previous boot) first for USB resets / ntfs3 errors. SSH in and run:
 
 ```sh
-mount -t ntfs3 -o force,rw /dev/sda1 /media/Media
+mount -t ntfs3 -o force,rw /dev/sda1 /var/media/Elements
 ```
 
 ### Manually sort files in /complete
